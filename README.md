@@ -1,56 +1,78 @@
-# Welcome to your Expo app 👋
+# MediTrack
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A personal mobile medicine-tracking app built with React Native, Expo Router, TypeScript, and Firebase.
 
-## Get started
+## Features
+- **Authentication**: Email/Password sign-up & login, password reset, and anonymous Guest mode with one-tap upgrade to a full account.
+- **Medicine Management**: Add/edit medicines with dosage, unit, form, color/icon, food instructions, flexible schedules (`daily`, `weekdays`, `everyNDays`, `weekly`), up to 8 daily doses, stock tracking with refill run-out estimates, and 10-second undoable soft-delete.
+- **Daily Dose Tracking**: Time-of-day timeline (Morning/Afternoon/Evening/Night), progress ring, streak counter, next-dose countdown, one-tap "Mark as Taken" with exact timestamp & delay calculation, "Take all due", skip with reasons, custom taken time, and notes.
+- **Smart Local Notifications**: 3-tier local reminders (lead reminder, on-time alert, 2x missed follow-up alerts) with "Taken" and "Snooze" notification actions, rolling 7-day scheduling (iOS 64-notification cap safe), and missed-dose backfill.
+- **Analytics & History**: Adherence %, trend delta, streaks, daily & time-of-day bar charts, 35-day heatmap, per-medicine ranking, smart insights, and a monthly calendar with status dots & chronological log.
+- **Security & Export**: Biometric/PIN App Lock (`expo-local-authentication`), CSV & PDF report export (`expo-print` + `expo-sharing`), and full account/data deletion.
 
-1. Install dependencies
+## Project Structure
 
+```text
+src/
+├── app/                # Expo Router file-based routes
+│   ├── (auth)/         # Welcome, Login, Register, Forgot Password
+│   ├── (tabs)/         # Today, Medicines, Stats, Settings
+│   ├── medicine/       # Medicine detail ([id]) & Add/Edit form
+│   ├── modals/         # Notification permission modal
+│   ├── history.tsx     # Monthly calendar & chronological log
+│   ├── onboarding.tsx  # 3-slide first-launch tour
+│   └── _layout.tsx     # Root navigator, ErrorBoundary, AppLockGate, AuthGate
+├── components/         # Reusable dark-themed UI components
+├── constants/          # Medicine options, defaults
+├── hooks/              # useAuth, useMedicines, useTodayDoses, useStats, useUndoableDelete
+├── services/           # Firebase, doseEngine, doseLogs, notifications, exportData, seedDemoData
+├── store/              # Zustand state stores
+├── theme/              # Colors, spacing, radius, typography, shadows
+├── types/              # TypeScript domain models
+└── utils/              # Schedule, refill, undo manager, validation, error formatters
+```
+
+## Firestore Data Model
+
+All user data is scoped under `users/{uid}` and protected by `firestore.rules`.
+
+- `users/{uid}`: Profile, notification preferences, quiet hours, undo window, time/week preferences, app lock.
+- `users/{uid}/medicines/{medicineId}`: Medicine metadata, schedule, stock, and soft-delete fields (`deletedAt`, `pendingDeleteUntil`).
+- `users/{uid}/doseLogs/{logId}`: Deterministic ID `${medicineId}_${scheduledDate}_${doseTimeId}` preventing duplicate dose logs.
+
+### Offline Support
+The Firebase JS SDK caches Firestore reads and queues writes offline in memory during a session. When offline, MediTrack displays an `"Offline — changes are cached locally and will sync automatically"` banner on the Today screen and syncs queued writes when connectivity returns.
+
+## Setup & Running
+
+1. Install dependencies:
    ```bash
    npm install
    ```
-
-2. Start the app
-
+2. Copy `.env.example` to `.env` and fill in your `EXPO_PUBLIC_FIREBASE_*` keys.
+3. Deploy Firestore rules and indexes:
+   ```bash
+   firebase deploy --only firestore
+   ```
+4. Start the app:
    ```bash
    npx expo start
    ```
+5. Run checks & tests:
+   ```bash
+   npx tsc --noEmit
+   npx expo lint
+   npx jest
+   ```
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Building with EAS
 
 ```bash
-npm run reset-project
+npx eas-cli@latest build --profile development --platform android
+npx eas-cli@latest build --profile preview --platform all
+npx eas-cli@latest build --profile production --platform all
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Known Limitations & Notifications Notes
+- **Expo Go**: Expo Go has limited support for custom notification categories and background action buttons ("Taken" / "Snooze"). Use an EAS development build (`eas build --profile development`) to test notifications reliably on a physical device.
+- **Android Battery Optimization**: On Android 12+, allow **Alarms & reminders** and set battery usage to **Unrestricted** in App Info so reminders are not delayed by Doze mode.

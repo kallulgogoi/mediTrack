@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isValidUserProfile(data) {
+      return data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.timezone is string
+        && data.reminderLeadMinutes is int
+        && data.reminderLeadMinutes >= 0
+        && data.missedAlertAfterMinutes is int
+        && data.missedAlertAfterMinutes >= 0
+        && data.snoozeMinutes is int
+        && data.snoozeMinutes >= 1
+        && data.soundEnabled is bool;
+    }
+
+    function isValidMedicine(data) {
+      return data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.dosage is number
+        && data.dosage > 0
+        && data.unit in ['mg', 'ml', 'tablet', 'capsule', 'drop', 'puff', 'other']
+        && data.schedule is map
+        && data.schedule.type in ['daily', 'weekdays', 'everyNDays', 'weekly']
+        && data.schedule.times is list
+        && data.schedule.times.size() >= 1
+        && data.isActive is bool;
+    }
+
+    function isValidDoseLog(data) {
+      return data.medicineId is string
+        && data.medicineId.size() >= 1
+        && data.medicineName is string
+        && data.scheduledDate is string
+        && data.scheduledDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.scheduledTime is string
+        && data.scheduledTime.matches('^\\d{2}:\\d{2}$')
+        && data.doseTimeId is string
+        && data.status in ['taken', 'skipped', 'missed'];
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidUserProfile(request.resource.data);
+      allow delete: if isOwner(uid);
+
+      match /medicines/{medicineId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidMedicine(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      match /doseLogs/{logId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidDoseLog(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+    }
+  }
+}
